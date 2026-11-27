@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>倫理審査申請書 事前チェックツール(ブラウザ版)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #f7f7f5;
+    --panel: #ffffff;
+    --text: #1f2328;
+    --muted: #57606a;
+    --border: #d8dee4;
+    --ng: #c0392b;
+    --ng-bg: #fdecea;
+    --check: #b8860b;
+    --check-bg: #fff8e1;
+    --ok: #1e7a3e;
+    --ok-bg: #eaf6ee;
+    --accent: #2d5fa0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14171a;
+      --panel: #1c2024;
+      --text: #e6e8eb;
+      --muted: #a0a7ad;
+      --border: #333a40;
+      --ng: #ff6b5e;
+      --ng-bg: #3a1f1c;
+      --check: #e8c15a;
+      --check-bg: #39310f;
+      --ok: #5fd088;
+      --ok-bg: #12301d;
+      --accent: #7fb0f0;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14171a;
+    --panel: #1c2024;
+    --text: #e6e8eb;
+    --muted: #a0a7ad;
+    --border: #333a40;
+    --ng: #ff6b5e;
+    --ng-bg: #3a1f1c;
+    --check: #e8c15a;
+    --check-bg: #39310f;
+    --ok: #5fd088;
+    --ok-bg: #12301d;
+    --accent: #7fb0f0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+    line-height: 1.7;
+  }
+  .wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 24px 16px 64px;
+  }
+  h1 {
+    font-size: 1.35rem;
+    margin: 0 0 4px;
+  }
+  .lead {
+    color: var(--muted);
+    font-size: 0.92rem;
+    margin: 0 0 20px;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  .notice {
+    font-size: 0.88rem;
+    color: var(--muted);
+  }
+  .notice strong { color: var(--text); }
+  input[type="file"] {
+    display: block;
+    margin: 10px 0;
+    max-width: 100%;
+  }
+  label.force {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 10px;
+  }
+  button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 18px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    margin-top: 12px;
+  }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .status {
+    font-size: 0.88rem;
+    margin-top: 10px;
+    white-space: pre-wrap;
+  }
+  .status.warn { color: var(--check); }
+  .status.error { color: var(--ng); }
+  .status.ok { color: var(--ok); }
+  section.results { margin-top: 20px; }
+  .group-title {
+    font-weight: 600;
+    font-size: 1rem;
+    margin: 20px 0 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .count {
+    font-size: 0.78rem;
+    font-weight: 500;
+    padding: 1px 8px;
+    border-radius: 999px;
+  }
+  .ng .count { background: var(--ng-bg); color: var(--ng); }
+  .check .count { background: var(--check-bg); color: var(--check); }
+  .ok .count { background: var(--ok-bg); color: var(--ok); }
+  .item {
+    border-left: 3px solid var(--border);
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    border-radius: 0 6px 6px 0;
+    font-size: 0.9rem;
+  }
+  .ng .item { border-left-color: var(--ng); background: var(--ng-bg); }
+  .check .item { border-left-color: var(--check); background: var(--check-bg); }
+  .ok .item { border-left-color: var(--ok); background: var(--ok-bg); }
+  .item .title { font-weight: 600; margin-bottom: 2px; }
+  .item .detail { color: var(--muted); white-space: pre-wrap; }
+  details.limits { margin-top: 28px; font-size: 0.85rem; color: var(--muted); }
+  details.limits summary { cursor: pointer; color: var(--text); font-weight: 600; }
+  footer {
+    margin-top: 32px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+  }
+  code { background: var(--check-bg); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>倫理審査申請書 事前チェックツール(ブラウザ版)</h1>
+  <p class="lead">早稲田大学「人を対象とする研究に関する倫理審査申請書」(様式1〜4一体型、Ver.2.1)を対象に、よくある記載不備のパターンを自動でチェックします。</p>
+
+  <div class="panel">
+    <p class="notice">
+      <strong>このページはブラウザの中だけで動作します。</strong>
+      選んだExcelファイルの中身は、どこにも送信されません(サーバーもAIサービスも使っていません)。ファイルを選んだ瞬間からすべての処理がこの画面の中で完結し、閉じれば何も残りません。
+    </p>
+    <input type="file" id="fileInput" accept=".xlsx">
+    <label class="force">
+      <input type="checkbox" id="forceCheck">
+      テンプレートのバージョン表記が一致していなくても、チェックを続行する(--forceに相当)
+    </label>
+    <div>
+      <button id="runBtn" disabled>チェックを実行</button>
+    </div>
+    <div id="status" class="status"></div>
+  </div>
+
+  <section id="results" class="results"></section>
+
+  <details class="limits">
+    <summary>制限事項・注意点</summary>
+    <ul>
+      <li>早稲田大学の公式テンプレート「人を対象とする研究に関する倫理審査申請書_Ver2.1.xlsx」の行・列構成が変わっていないことを前提にしています。テンプレートが改訂された場合は、正しい結果が出ない可能性があります。</li>
+      <li>チェックしているのは、公式の記載不備事例集に基づく主要なルールのみです。これですべての記載不備を検出できるわけではありません。</li>
+      <li>早稲田大学以外の様式には、そのままでは対応していません。</li>
+      <li>Excelの「管理用」シートの自動チェック(空欄チェック)を置き換えるものではなく、それを補完するものです。両方を使うことを想定しています。</li>
+    </ul>
+  </details>
+
+  <footer>
+    倫理審査申請書 事前チェックツール(ethics_form_checker) ブラウザ版 / MITライセンス / 作者:小熊あき子(早稲田大学大学院人間科学研究科)<br>
+    Python版(ターミナルで動く本体)は同じリポジトリの <code>ethics_form_checker.py</code> を参照してください。チェック内容はPython版と同一です。
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var EXPECTED_VERSION = "Ver.2.1";
+  var EXPECTED_SHEETS = ["様式１", "様式２", "様式３", "様式４"];
+  var VERSION_CELL = "V2";
+
+  function getCell(sheet, coord) {
+    if (!sheet) return "";
+    var c = sheet[coord];
+    if (!c || c.v === undefined || c.v === null) return "";
+    return c.v;
+  }
+
+  function isChecked(v) {
+    return typeof v === "string" && v.trim() === "■";
+  }
+
+  function hasText(v) {
+    if (typeof v !== "string") return false;
+    var t = v.trim();
+    return t !== "" && t !== "□" && t !== "■";
+  }
+
+  function isNum(v) {
+    return typeof v === "number" && !isNaN(v);
+  }
+
+  function checkTemplateVersion(wb) {
+    var missing = EXPECTED_SHEETS.filter(function (s) { return wb.SheetNames.indexOf(s) === -1; });
+    if (missing.length) {
+      return {
+        ok: false,
+        message: "想定しているシート(" + missing.join("・") + ")が見つかりません。" +
+          "公式テンプレート(様式1〜4一体型)のファイルかどうか確認してください。"
+      };
+    }
+    var versions = {};
+    EXPECTED_SHEETS.forEach(function (name) {
+      versions[name] = getCell(wb.Sheets[name], VERSION_CELL);
+    });
+    var mismatched = Object.keys(versions).filter(function (name) {
+      return String(versions[name]).trim() !== EXPECTED_VERSION;
+    });
+    if (mismatched.length) {
+      var detail = mismatched.map(function (name) { return name + ":" + versions[name]; }).join("、");
+      return {
+        ok: false,
+        message: "テンプレートのバージョン表記が、このツールが動作確認済みのバージョン「" + EXPECTED_VERSION +
+          "」と一致しません(" + detail + ")。\n" +
+          "大学側でテンプレートが改訂されている可能性があります。改訂されている場合、行・列の位置がずれていて、チェック結果が正しく出ないおそれがあります。\n" +
+          "最新の公式テンプレートと見比べて、セル位置に変更がないか確認したうえで、問題なければ下のチェックボックスをオンにして再実行してください。"
+      };
+    }
+    return { ok: true, message: "テンプレートバージョン確認OK(" + EXPECTED_VERSION + ")" };
+  }
+
+  function formatRetentionUntil(endYear, endMonth, keepYears, keepMonths) {
+    if (!(isNum(endYear) && isNum(endMonth))) return null;
+    var y = isNum(keepYears) ? keepYears : 0;
+    var m = isNum(keepMonths) ? keepMonths : 0;
+    var total = endYear * 12 + (endMonth - 1) + Math.trunc(y) * 12 + Math.trunc(m);
+    return Math.floor(total / 12) + "年" + ((total % 12) + 1) + "月";
+  }
+
+  function parseAbsoluteNote(text) {
+    var m = /(\d{3,4})年(\d{1,2})月/.exec(String(text === "" || text === undefined ? "" : text));
+    if (!m) return null;
+    return [parseInt(m[1], 10), parseInt(m[2], 10)];
+  }
+
+  function looksLikeCalendarYear(v) {
+    return isNum(v) && v >= 1000;
+  }
+
+  function runChecks(wb) {
+    var ws1 = wb.Sheets["様式１"];
+    var ws2 = wb.Sheets["様式２"];
+    var ws3 = wb.Sheets["様式３"];
+
+    var results = { "問題あり": [], "要確認": [], "問題なし": [] };
+    function add(level, title, detail) {
+      results[level].push({ title: title, detail: detail });
+    }
+
+    // 1. 様式1 所属欄(研究責任者)
+    var piAffil = getCell(ws1, "Q11");
+    if (["学部", "研究室", "研究科"].some(function (x) { return String(piAffil).indexOf(x) !== -1; })) {
+      add("要確認", "様式1 所属欄(研究責任者)",
+        "教員の所属欄には学術院名のみを記載する決まりです。現在の値:「" + piAffil + "」。" +
+        "学部名・研究科名・研究室名が混じっていないか確認してください。");
+    } else {
+      add("問題なし", "様式1 所属欄(研究責任者)", "「" + piAffil + "」");
+    }
+
+    // 2. 様式1 所属欄(研究実施代表者)
+    var repAffil = getCell(ws1, "Q21");
+    if (["専攻", "研究室"].some(function (x) { return String(repAffil).indexOf(x) !== -1; })) {
+      add("要確認", "様式1 所属欄(研究実施代表者)",
+        "大学院生の所属欄には研究科名のみを記載する決まりです。現在の値:「" + repAffil + "」。" +
+        "専攻名・研究室名が入っていないか確認してください。");
+    } else {
+      add("問題なし", "様式1 所属欄(研究実施代表者)", "「" + repAffil + "」");
+    }
+
+    // 3. 様式1 資格欄(研究実施代表者)
+    var repQual = String(getCell(ws1, "R24"));
+    if (repQual.indexOf("課程") !== -1 && (repQual.indexOf("年") !== -1 || repQual.indexOf("回生") !== -1)) {
+      add("問題なし", "様式1 資格欄(研究実施代表者)", "「" + repQual + "」");
+    } else {
+      add("要確認", "様式1 資格欄(研究実施代表者)",
+        "大学院生の場合、博士・修士課程の区分と学年の両方が必要です。現在の値:「" + repQual + "」。");
+    }
+
+    // 4. 様式2 項目10(研究実施期間)
+    var startAsap = isChecked(getCell(ws2, "D300"));
+    var startFixed = isChecked(getCell(ws2, "D301"));
+    var endYear = getCell(ws2, "I303");
+    var endMonth = getCell(ws2, "L303");
+    if (startFixed) {
+      add("要確認", "様式2 項目10(研究実施期間)",
+        "開始日を具体的な日付で指定しています。終了日が開始日から5年以内かどうかを" +
+        "手動で確認してください(このツールでは開始日の具体的な年月まで読み取っていません)。");
+    } else if (startAsap && isNum(endYear)) {
+      add("問題なし", "様式2 項目10(研究実施期間)",
+        "開始は「承認され次第」、終了は" + endYear + "年" + endMonth + "月。" +
+        "承認予定時期から5年以内に収まっているか、念のため目視でも確認してください。");
+    } else {
+      add("要確認", "様式2 項目10(研究実施期間)", "開始・終了日の記載状況を確認できませんでした。");
+    }
+
+    // 5. 様式2 項目12(公開データベース登録)
+    var a1 = isChecked(getCell(ws2, "C265"));
+    var b1 = isChecked(getCell(ws2, "C268"));
+    var dbRegister = isChecked(getCell(ws2, "B330"));
+    if (a1 && b1 && !dbRegister) {
+      add("問題あり", "様式2 項目12(公開データベース登録)",
+        "研究の区分がA①かつB①(生命科学・医学系研究かつ介入あり)のため、" +
+        "公開データベースへの登録が必須ですが、「登録する」にチェックがありません。");
+    } else {
+      add("問題なし", "様式2 項目12(公開データベース登録)",
+        "登録必須の条件(A①かつB①)には該当しないか、条件に対して記載が一致しています。");
+    }
+
+    // 6. 様式2 項目14/15(企業等との関わり)
+    var noCompany = isChecked(getCell(ws2, "B352"));
+    var econNone = isChecked(getCell(ws2, "A366"));
+    var econNoneReason = hasText(getCell(ws2, "B368"));
+    var econYes = isChecked(getCell(ws2, "A372"));
+    var econYesDetail = hasText(getCell(ws2, "B374"));
+    if (noCompany && (econNone || econYes || econNoneReason || econYesDetail)) {
+      add("問題あり", "様式2 項目14/15(企業等との関わり)",
+        "項目14で「①企業等との関わりはない」を選択した場合、項目15への回答は不要ですが、" +
+        "項目15に記載があります。削除してください。");
+    } else if (!noCompany && !(econNone || econYes)) {
+      add("問題あり", "様式2 項目14/15(企業等との関わり)",
+        "項目14で企業等との関わりがある選択肢を選んでいる場合、項目15(経済的利益関係の有無)" +
+        "への回答が必須ですが、未記載です。");
+    } else {
+      add("問題なし", "様式2 項目14/15(企業等との関わり)", "整合しています。");
+    }
+
+    // 7. 様式2 項目19/33(録画・録音の記録)
+    var recording = isChecked(getCell(ws2, "B492"));
+    var otherInfoChecked = isChecked(getCell(ws2, "B745"));
+    var otherInfoText = String(getCell(ws2, "F746"));
+    var recordingNoteOk = (otherInfoChecked && otherInfoText.indexOf("録画") !== -1) || otherInfoText.indexOf("録音") !== -1;
+    if (recording && !recordingNoteOk) {
+      add("問題あり", "様式2 項目19/33(録画・録音の記録)",
+        "項目19で音声・画像等の記録「②あり」を選択している場合、記録内容が個人を特定し得る" +
+        "情報であれば、項目33「⑤その他個人を特定し得る情報」欄に録画・録音データについての" +
+        "記載が必要です。");
+    } else {
+      add("問題なし", "様式2 項目19/33(録画・録音の記録)",
+        "録画・録音「あり」を選択していないか、選択している場合は項目33に対応する記載があります。");
+    }
+
+    // 8. 様式2 項目20(データの保管期間)
+    var keepYears = getCell(ws2, "F504");
+    var keepMonths = getCell(ws2, "I504");
+    var retentionNote = getCell(ws2, "L504");
+
+    var noted = parseAbsoluteNote(retentionNote);
+    var notedInFields = false;
+    if (noted === null && looksLikeCalendarYear(keepYears) && isNum(keepMonths)) {
+      noted = [Math.trunc(keepYears), Math.trunc(keepMonths)];
+      notedInFields = true;
+    }
+    var hasAbsoluteNote = noted !== null;
+
+    var meetsMinimum = null;
+    if (noted && isNum(endYear) && isNum(endMonth)) {
+      var notedTotal = noted[0] * 12 + (noted[1] - 1);
+      var requiredTotal = endYear * 12 + (endMonth - 1) + 5 * 12;
+      meetsMinimum = notedTotal >= requiredTotal;
+    }
+
+    var notedQuote = notedInFields
+      ? ("研究終了後" + keepYears + "年" + keepMonths + "月まで保管する")
+      : String(retentionNote);
+
+    if (!notedInFields && isNum(keepYears) && keepYears < 5) {
+      add("要確認", "様式2 項目20(データの保管期間)",
+        "研究終了後の保管年数が" + keepYears + "年になっています。5年以上を推奨事項としています。");
+    } else if (!hasAbsoluteNote) {
+      var untilText = formatRetentionUntil(endYear, endMonth, keepYears, keepMonths);
+      var detail = "保管期間欄が「研究終了後" + keepYears + "年" + keepMonths + "月まで保管する」という" +
+        "相対表記のみで記載されており、絶対年月の記載がありません。";
+      if (untilText) {
+        detail += " 研究終了予定(" + endYear + "年" + endMonth + "月)から数えると、" + untilText + "までに相当します。";
+      }
+      add("問題あり", "様式2 項目20(データの保管期間)",
+        detail + "委員会の指摘事項は絶対年月の記載を求めているため、相対表記だけでは" +
+        "解消されません。様式2の保管期間欄(または年・月の欄そのもの)に絶対年月" +
+        "(例:「2032年3月まで」)を赤字・下線で記載してください。");
+    } else if (meetsMinimum === false) {
+      add("問題あり", "様式2 項目20(データの保管期間)",
+        "保管期間欄に絶対年月(「" + notedQuote + "」)が記載されていますが、研究終了予定" +
+        "(" + endYear + "年" + endMonth + "月)から5年以上先になっていない可能性があります。" +
+        "記載内容を確認し、研究終了後5年以上先の年月に修正してください。");
+    } else if (meetsMinimum === true) {
+      add("問題なし", "様式2 項目20(データの保管期間)",
+        "保管期間欄に絶対年月(「" + notedQuote + "」)が記載されており、研究終了予定" +
+        "(" + endYear + "年" + endMonth + "月)から5年以上先になっていることを確認しました。");
+    } else {
+      add("要確認", "様式2 項目20(データの保管期間)",
+        "保管期間欄に絶対年月(「" + notedQuote + "」)が記載されています。研究終了予定年月が" +
+        "具体的に読み取れなかったため、5年以上先になっているかは目視で確認してください。");
+    }
+
+    // 9. 様式2 項目25/26(募集要領)
+    var youryouNone = isChecked(getCell(ws2, "L601"));
+    var item26_1 = isChecked(getCell(ws2, "B612"));
+    if (youryouNone && item26_1) {
+      add("問題あり", "様式2 項目25/26(募集要領)",
+        "募集要領を添付していないにもかかわらず、項目26①「募集要領に明記している」に" +
+        "チェックが入っています。募集要領を使わない場合は、このチェックを外し、" +
+        "様式3(説明文書)に同内容を明記する形にしてください。");
+    } else {
+      add("問題なし", "様式2 項目25/26(募集要領)", "整合しています。");
+    }
+
+    // 10. 様式2 項目33(収集する個人情報 - 氏名)
+    var writtenConsent = isChecked(getCell(ws2, "B643"));
+    var form4Attached = isChecked(getCell(ws1, "A51"));
+    var nameChecked = isChecked(getCell(ws2, "B733"));
+    if (writtenConsent && form4Attached && !nameChecked) {
+      add("要確認", "様式2 項目33(収集する個人情報 - 氏名)",
+        "様式4(参加への同意書)を添付し、文書によるインフォームド・コンセントを" +
+        "得る設計になっていますが、項目33「収集する個人情報」の「①氏名」にチェックが" +
+        "ありません。参加者は同意書に署名するため、通常は①氏名にもチェックと利用目的の" +
+        "記載が必要です。\n" +
+        "※ただし、氏名を研究データとして保存・利用せず、同意確認のためだけに" +
+        "事務的に収集・保管する場合は、項目33セルコメントの例外規定により記載不要です" +
+        "(その場合は「問題なし」扱いで構いません)。");
+    } else {
+      add("問題なし", "様式2 項目33(収集する個人情報 - 氏名)", "整合しています。");
+    }
+
+    // 11. 様式2 項目33/34(個人情報を収集しない×匿名化)
+    var noPersonalInfo = isChecked(getCell(ws2, "B752"));
+    var anonymize = isChecked(getCell(ws2, "B755"));
+    if (noPersonalInfo && anonymize) {
+      add("問題あり", "様式2 項目33/34(個人情報を収集しない×匿名化)",
+        "項目33で「⑥個人情報を収集しない」を選択しているにもかかわらず、項目34で" +
+        "「①匿名化する」にチェックが入っています。個人情報がなければ匿名化の対象も" +
+        "存在しないため、矛盾しています。");
+    } else {
+      add("問題なし", "様式2 項目33/34(個人情報を収集しない×匿名化)", "整合しています。");
+    }
+
+    // 12. 様式3 項目7(問い合わせ先)
+    var piExtension = getCell(ws1, "R12");
+    var contactValue = "";
+    for (var r = 221; r <= 231; r++) {
+      for (var c = 1; c <= 19; c++) {
+        var addr = XLSX.utils.encode_cell({ r: r - 1, c: c - 1 });
+        var v = getCell(ws3, addr);
+        if (v !== "") contactValue += String(v);
+      }
+    }
+    if (piExtension && contactValue.indexOf(String(piExtension)) === -1) {
+      add("要確認", "様式3 項目7(問い合わせ先)",
+        "研究責任者の内線(" + piExtension + ")が、説明文書の問い合わせ先欄に記載されて" +
+        "いない可能性があります。研究実施代表者の連絡先だけでなく、研究責任者の" +
+        "研究室の外線電話番号も記載する決まりです。実際のセル内容を目視で確認してください。");
+    } else {
+      add("問題なし", "様式3 項目7(問い合わせ先)", "研究責任者の内線番号が含まれています。");
+    }
+
+    return results;
+  }
+
+  function levelClass(level) {
+    if (level === "問題あり") return "ng";
+    if (level === "要確認") return "check";
+    return "ok";
+  }
+
+  function renderResults(results) {
+    var container = document.getElementById("results");
+    container.innerHTML = "";
+    ["問題あり", "要確認", "問題なし"].forEach(function (level) {
+      var items = results[level];
+      var cls = levelClass(level);
+      var groupTitle = document.createElement("div");
+      groupTitle.className = "group-title " + cls;
+      groupTitle.innerHTML = "【" + level + "】 <span class=\"count\">" + items.length + "件</span>";
+      container.appendChild(groupTitle);
+
+      items.forEach(function (item) {
+        var div = document.createElement("div");
+        div.className = "item " + cls;
+        var title = document.createElement("div");
+        title.className = "title";
+        title.textContent = item.title;
+        var detail = document.createElement("div");
+        detail.className = "detail";
+        detail.textContent = item.detail;
+        div.appendChild(title);
+        div.appendChild(detail);
+        container.appendChild(div);
+      });
+    });
+  }
+
+  var fileInput = document.getElementById("fileInput");
+  var runBtn = document.getElementById("runBtn");
+  var forceCheck = document.getElementById("forceCheck");
+  var statusEl = document.getElementById("status");
+  var currentWorkbook = null;
+
+  function setStatus(text, cls) {
+    statusEl.textContent = text || "";
+    statusEl.className = "status" + (cls ? " " + cls : "");
+  }
+
+  fileInput.addEventListener("change", function () {
+    currentWorkbook = null;
+    document.getElementById("results").innerHTML = "";
+    var file = fileInput.files[0];
+    if (!file) {
+      runBtn.disabled = true;
+      setStatus("");
+      return;
+    }
+    setStatus("ファイルを読み込んでいます…");
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      try {
+        var data = new Uint8Array(e.target.result);
+        var wb = XLSX.read(data, { type: "array", cellDates: false });
+        currentWorkbook = wb;
+        runBtn.disabled = false;
+        setStatus("読み込み完了。「チェックを実行」を押してください。", "ok");
+      } catch (err) {
+        runBtn.disabled = true;
+        setStatus("ファイルの読み込みに失敗しました。xlsx形式のファイルか確認してください。\n" + err, "error");
+      }
+    };
+    reader.onerror = function () {
+      runBtn.disabled = true;
+      setStatus("ファイルの読み込みに失敗しました。", "error");
+    };
+    reader.readAsArrayBuffer(file);
+  });
+
+  runBtn.addEventListener("click", function () {
+    if (!currentWorkbook) return;
+    document.getElementById("results").innerHTML = "";
+    var versionResult = checkTemplateVersion(currentWorkbook);
+    if (!versionResult.ok && !forceCheck.checked) {
+      setStatus(versionResult.message + "\n\n内容チェックは行わずに終了しました。上記の点をご確認ください。", "error");
+      return;
+    }
+    var prefix = versionResult.ok
+      ? versionResult.message
+      : versionResult.message + "\n\n※バージョン不一致のまま続行しています(チェックボックスがオンのため)。";
+    setStatus(prefix, versionResult.ok ? "ok" : "warn");
+    var results = runChecks(currentWorkbook);
+    renderResults(results);
+  });
+})();
+</script>
+</body>
+</html>
