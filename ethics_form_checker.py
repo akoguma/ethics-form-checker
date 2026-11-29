@@ -137,7 +137,7 @@ def run_checks(wb):
     recording = is_checked(cell(ws2, "B492"))
     other_info_checked = is_checked(cell(ws2, "B745"))
     other_info_text = cell(ws2, "F746")
-    if recording and not (other_info_checked and "録画" in str(other_info_text) or "録音" in str(other_info_text)):
+    if recording and not (other_info_checked and ("録画" in str(other_info_text) or "録音" in str(other_info_text))):
         add("問題あり", "様式2 項目19/33(録画・録音の記録)",
             "項目19で音声・画像等の記録「②あり」を選択している場合、記録内容が個人を特定し得る"
             "情報であれば、項目33「⑤その他個人を特定し得る情報」欄に録画・録音データについての"

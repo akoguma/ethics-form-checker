@@ -364,7 +364,7 @@
     var recording = isChecked(getCell(ws2, "B492"));
     var otherInfoChecked = isChecked(getCell(ws2, "B745"));
     var otherInfoText = String(getCell(ws2, "F746"));
-    var recordingNoteOk = (otherInfoChecked && otherInfoText.indexOf("録画") !== -1) || otherInfoText.indexOf("録音") !== -1;
+    var recordingNoteOk = otherInfoChecked && (otherInfoText.indexOf("録画") !== -1 || otherInfoText.indexOf("録音") !== -1);
     if (recording && !recordingNoteOk) {
       add("問題あり", "様式2 項目19/33(録画・録音の記録)",
         "項目19で音声・画像等の記録「②あり」を選択している場合、記録内容が個人を特定し得る" +
